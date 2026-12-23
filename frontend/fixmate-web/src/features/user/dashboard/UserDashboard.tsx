@@ -209,14 +209,21 @@ export default function UserDashboard() {
           badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
           accent: 'text-emerald-600'
         }
-      default:
+      default: {
+        const trimmedIcon = iconName?.trim()
+        const isEmoji = !!trimmedIcon && /[^\x00-\x7F]/.test(trimmedIcon)
         return {
-          icon: <Wrench size={22} className="text-blue-500" />,
+          icon: isEmoji ? (
+            <span className="text-xl leading-none">{trimmedIcon}</span>
+          ) : (
+            <Wrench size={22} className="text-blue-500" />
+          ),
           gradient: 'from-blue-500/10 via-blue-500/5 to-transparent',
           border: 'hover:border-blue-400',
           badge: 'bg-blue-50 text-blue-700 border-blue-200',
           accent: 'text-blue-600'
         }
+      }
     }
   }
 
