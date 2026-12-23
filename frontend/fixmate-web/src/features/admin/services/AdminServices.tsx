@@ -1,7 +1,34 @@
 import { useState, useEffect } from 'react'
-import { Plus, Edit2, Trash2, Zap, Droplets, Wind, Sparkles, Hammer, Wrench, ChevronDown, ChevronUp } from 'lucide-react'
+import { Plus, Edit2, Trash2, Zap, Droplets, Wind, Sparkles, Hammer, Wrench, Tv, Paintbrush, ShieldAlert, Flame, Camera, Bug, Leaf, AlertTriangle, Lock, Home, ChevronDown, ChevronUp } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '@/lib/apiClient'
+
+const CUSTOM_ICON_VALUE = '__custom__'
+
+const PRESET_ICONS = [
+  { value: 'Zap', label: '⚡ Zap (Electrical)' },
+  { value: 'Droplets', label: '💧 Droplets (Plumbing)' },
+  { value: 'Wind', label: '🌬️ Wind (AC & Appliances)' },
+  { value: 'Sparkles', label: '✨ Sparkles (Cleaning)' },
+  { value: 'Hammer', label: '🔨 Hammer (Carpentry)' },
+  { value: 'Wrench', label: '🔧 Wrench (General Servicing)' },
+  { value: 'Tv', label: '📺 TV (Home Appliance Repair)' },
+  { value: 'Paintbrush', label: '🎨 Paintbrush (Painting & Waterproofing)' },
+  { value: 'ShieldAlert', label: '🛡️ Shield Alert (Pest Control / Safety)' },
+  { value: 'Bug', label: '🐛 Bug (Pest & Wildlife Control)' },
+  { value: 'Flame', label: '🔥 Flame (Geyser & Gas Care)' },
+  { value: 'Camera', label: '📷 Camera (CCTV & Smart Home)' },
+  { value: 'Leaf', label: '🌿 Leaf (Gardening & Outdoor)' },
+  { value: 'AlertTriangle', label: '⚠️ Alert (Emergency Rescue)' },
+  { value: 'Lock', label: '🔒 Lock (Locksmith & Security)' },
+  { value: 'Home', label: '🏠 Home (Home Maintenance)' },
+] as const
+
+const isPresetIcon = (iconName?: string) =>
+  !!iconName && PRESET_ICONS.some((opt) => opt.value.toLowerCase() === iconName.toLowerCase())
+
+const isEmojiIcon = (iconName?: string) =>
+  !!iconName && /[^\x00-\x7F]/.test(iconName.trim())
 
 interface ServiceItem {
   id: number
@@ -36,6 +63,7 @@ export default function AdminServices() {
   const [catName, setCatName] = useState('')
   const [catDescription, setCatDescription] = useState('')
   const [catIcon, setCatIcon] = useState('Zap')
+  const [customCatIcon, setCustomCatIcon] = useState('')
   const [catIsActive, setCatIsActive] = useState(true)
 
   // Service Modal States
@@ -74,13 +102,28 @@ export default function AdminServices() {
   }, [])
 
   const getIconComponent = (iconName?: string) => {
-    switch (iconName?.toLowerCase()) {
+    const normalized = iconName?.trim()
+    switch (normalized?.toLowerCase()) {
       case 'zap': return <Zap className="text-amber-500" size={18} />
       case 'droplets': return <Droplets className="text-cyan-500" size={18} />
       case 'wind': return <Wind className="text-blue-500" size={18} />
       case 'sparkles': return <Sparkles className="text-purple-500" size={18} />
       case 'hammer': return <Hammer className="text-orange-500" size={18} />
-      default: return <Wrench className="text-emerald-500" size={18} />
+      case 'tv': return <Tv className="text-indigo-500" size={18} />
+      case 'paintbrush': return <Paintbrush className="text-pink-500" size={18} />
+      case 'shieldalert': return <ShieldAlert className="text-rose-500" size={18} />
+      case 'bug': return <Bug className="text-red-500" size={18} />
+      case 'flame': return <Flame className="text-teal-500" size={18} />
+      case 'camera': return <Camera className="text-emerald-500" size={18} />
+      case 'leaf': return <Leaf className="text-green-600" size={18} />
+      case 'alerttriangle': return <AlertTriangle className="text-amber-600" size={18} />
+      case 'lock': return <Lock className="text-slate-600" size={18} />
+      case 'home': return <Home className="text-sky-600" size={18} />
+      default:
+        if (isEmojiIcon(normalized)) {
+          return <span className="text-base leading-none">{normalized}</span>
+        }
+        return <Wrench className="text-emerald-500" size={18} />
     }
   }
 
@@ -90,6 +133,7 @@ export default function AdminServices() {
     setCatName('')
     setCatDescription('')
     setCatIcon('Zap')
+    setCustomCatIcon('')
     setCatIsActive(true)
     setIsCategoryModalOpen(true)
   }
@@ -98,7 +142,15 @@ export default function AdminServices() {
     setEditingCategory(cat)
     setCatName(cat.name)
     setCatDescription(cat.description)
-    setCatIcon(cat.iconName || 'Zap')
+    const existingIcon = cat.iconName?.trim() || 'Zap'
+    if (isPresetIcon(existingIcon)) {
+      const matched = PRESET_ICONS.find((opt) => opt.value.toLowerCase() === existingIcon.toLowerCase())
+      setCatIcon(matched?.value || 'Zap')
+      setCustomCatIcon('')
+    } else {
+      setCatIcon(CUSTOM_ICON_VALUE)
+      setCustomCatIcon(existingIcon)
+    }
     setCatIsActive(cat.isActive)
     setIsCategoryModalOpen(true)
   }
@@ -110,20 +162,26 @@ export default function AdminServices() {
       return
     }
 
+    const resolvedIcon = catIcon === CUSTOM_ICON_VALUE ? customCatIcon.trim() : catIcon
+    if (catIcon === CUSTOM_ICON_VALUE && !resolvedIcon) {
+      toast.error('Please enter a custom icon name or emoji')
+      return
+    }
+
     try {
       if (editingCategory) {
         // Update
         await api.put(`/services/categories/${editingCategory.id}`, {
           name: catName.trim(),
           description: catDescription.trim(),
-          iconName: catIcon,
+          iconName: resolvedIcon,
           isActive: catIsActive
         })
 
         setCategories((prev) =>
           prev.map((c) =>
             c.id === editingCategory.id
-              ? { ...c, name: catName.trim(), description: catDescription.trim(), iconName: catIcon, isActive: catIsActive }
+              ? { ...c, name: catName.trim(), description: catDescription.trim(), iconName: resolvedIcon, isActive: catIsActive }
               : c
           )
         )
@@ -133,7 +191,7 @@ export default function AdminServices() {
         const res = await api.post('/services/categories', {
           name: catName.trim(),
           description: catDescription.trim(),
-          iconName: catIcon,
+          iconName: resolvedIcon,
           displayOrder: categories.length + 1
         })
 
@@ -455,18 +513,43 @@ export default function AdminServices() {
 
               <div>
                 <label className="font-bold text-gray-700 block mb-1">Icon Style</label>
-                <select
-                  value={catIcon}
-                  onChange={(e) => setCatIcon(e.target.value)}
-                  className="w-full rounded-xl border border-gray-300 p-2.5 text-sm focus:border-blue-600 outline-none cursor-pointer"
-                >
-                  <option value="Zap">⚡ Zap (Electrical)</option>
-                  <option value="Droplets">💧 Droplets (Plumbing)</option>
-                  <option value="Wind">🌬️ Wind (AC & Appliances)</option>
-                  <option value="Sparkles">✨ Sparkles (Cleaning)</option>
-                  <option value="Hammer">🔨 Hammer (Carpentry)</option>
-                  <option value="Wrench">🔧 Wrench (General Servicing)</option>
-                </select>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={catIcon}
+                    onChange={(e) => setCatIcon(e.target.value)}
+                    className="w-full rounded-xl border border-gray-300 p-2.5 text-sm focus:border-blue-600 outline-none cursor-pointer"
+                  >
+                    {PRESET_ICONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                    <option value={CUSTOM_ICON_VALUE}>➕ Other / Custom Icon...</option>
+                  </select>
+                  <div
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-gray-50"
+                    title="Icon preview"
+                  >
+                    {getIconComponent(catIcon === CUSTOM_ICON_VALUE ? customCatIcon : catIcon)}
+                  </div>
+                </div>
+
+                {catIcon === CUSTOM_ICON_VALUE && (
+                  <div className="mt-2 space-y-1">
+                    <input
+                      type="text"
+                      placeholder="Enter emoji (e.g. 🐍) or icon name (e.g. Bug, ShieldAlert)"
+                      value={customCatIcon}
+                      onChange={(e) => setCustomCatIcon(e.target.value)}
+                      maxLength={100}
+                      className="w-full rounded-xl border border-gray-300 p-2.5 text-sm focus:border-blue-600 outline-none"
+                      required
+                    />
+                    <p className="text-[11px] text-gray-500">
+                      Tip: Paste any emoji like <span className="font-semibold">🐍</span> or type a Lucide icon name.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {editingCategory && (
